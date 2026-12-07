@@ -1,0 +1,26 @@
+.env
+data/
+models/
+state/
+logs/
+STOP
+PANIC
+__pycache__/
+*.pyc
+.venv/
+STOP_*
+PANIC_*
+backups/
+*.joblib.old
+.panel_browser/
+dist/
+updates/
+archivo/
+
+# personal o pesado: no se sube al repositorio
+config.yaml
+videos/
+*.mp4
+*.wav
+.env.*
+!.env.example

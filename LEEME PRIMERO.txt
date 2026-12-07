@@ -1,0 +1,99 @@
+BOT DE TRADING - GUIA RAPIDA
+============================
+
+Este programa opera criptomonedas en Binance por ti: aprende de las velas de la
+moneda que elijas, se prueba a si mismo con datos pasados (backtest) y SOLO opera
+si esa prueba sale bien (el "filtro de calidad").
+
+AVISO IMPORTANTE
+- Puedes perder el dinero que le pongas. Los resultados pasados no garantizan nada.
+- Empieza con poco (10-20 USDT) y primero en modo practica (dry-run).
+- Tus claves de Binance son tuyas: no se las pases a nadie, tampoco a quien te dio el bot.
+
+
+1) INSTALAR (una sola vez, ~5 minutos)
+--------------------------------------
+1. Descomprime el ZIP: clic derecho en el ZIP > "Extraer todo..." > escribe
+   C:\  como destino (queda la carpeta C:\BotTrading).
+   No lo abras haciendo doble clic dentro del ZIP sin extraerlo, y no lo dejes en
+   Descargas ni en OneDrive.
+2. Abre la carpeta y haz doble clic en  "1 Instalar - doble clic aqui"
+   (es el primer archivo de la lista).
+   - Si Windows muestra "Windows protegio su PC", pulsa "Mas informacion" y
+     luego "Ejecutar de todas formas".
+   - Si dice que falta Python, responde S para instalarlo. Cuando termine,
+     CIERRA la ventana y vuelve a hacer doble clic en "1 Instalar".
+3. Al terminar se abre el panel y queda el acceso directo "Bot de Trading"
+   en tu Escritorio. Desde ahora abre el bot con ese acceso directo
+   (o con "2 Abrir el bot" dentro de la carpeta).
+
+Los demas archivos de la carpeta son del programa: no hace falta abrirlos.
+
+
+2) CONECTAR TU BINANCE (pestana "Conexion")
+-------------------------------------------
+Necesitas una cuenta de Binance verificada y con 2FA (Google Authenticator).
+1. En el panel abre la pestana  Conexion  y despliega
+   "Como crear tu API key en Binance": sigue los pasos.
+   - Activa: Lectura y Futuros.
+   - NUNCA actives "Habilitar retiros".
+   - En Binance Futuros > Preferencias > Modo de posicion: One-way.
+2. Pega la API Key y la Secret Key, marca la casilla y pulsa "Guardar en este PC".
+3. Pulsa "Probar conexion" (no abre operaciones). Debe terminar en  TODO LISTO.
+
+
+3) PRACTICAR PRIMERO (sin dinero real)
+--------------------------------------
+1. Pestana  Escaner : Mercado Futuros, Velas 4h, Decide cada 1h, 2x,
+   escaneo Completo. Te dice que monedas pasan el filtro HOY y por que no las otras.
+2. Pestana  Bots : inicia una moneda aprobada en modo  dry-run  (simulado).
+   Debe decir OPERANDO. Si dice OBSERVACION, esa moneda no paso el filtro.
+3. Dejalo unos dias y mira en la tabla "Si entrara ahora" que haria y cuanto
+   ganaria o perderia.
+
+
+4) DINERO REAL
+--------------
+1. En Binance pasa USDT a la billetera  Futuros USD(S)-M .
+2. Pestana  Conexion : activa "Entiendo que en modo live...".
+3. Pestana  Bots : inicia la moneda en modo  live  con el capital que quieras arriesgar.
+   Usa la misma combinacion (velas, decide cada, apalancamiento) que aprobo en el Escaner.
+4. Recomendado: 2x o 3x. Mas apalancamiento no da mas ganancia con este bot.
+
+
+5) DIA A DIA
+------------
+- El PC debe estar encendido y sin suspenderse; no cierres las ventanas negras de los bots.
+- Para detener un bot: pestana Bots > abre el bot > Detener.
+- No operes a mano en Futuros las mismas monedas que tienen bot: Binance junta las
+  posiciones y el bot deja de operar esa moneda.
+- Cada bot pone su stop-loss y take-profit en Binance: no los borres ni los edites.
+
+
+6) PROBLEMAS FRECUENTES
+-----------------------
+- "Faltan LIVE_API_KEY":   no guardaste las claves (pestana Conexion).
+- "Invalid API-key, IP, or permissions":  la key no tiene Futuros activado, o
+  la restringiste a una IP y tu IP cambio. Revisala en Binance > Gestion de API.
+- "Margin is insufficient":  no hay USDT libre en Futuros USD(S)-M.
+- El bot dice OBSERVACION:  esa combinacion no paso el filtro; prueba otra moneda
+  o espera unos dias (se vuelve a evaluar sola).
+- El panel no abre:  cierra todo y abre de nuevo el acceso directo "Bot de Trading".
+
+
+7) ACTUALIZAR A UNA VERSION NUEVA (sin perder nada)
+---------------------------------------------------
+1. Deten tus bots (pestana Bots > Detener) y cierra el panel.
+2. Arrastra el ZIP nuevo (BotTrading_x.y.z.zip) encima de
+   "3 Actualizar - arrastra aqui el ZIP nuevo"
+   (o dejalo en la carpeta del bot o en Descargas y haz doble clic en ese archivo).
+3. Abre el panel y vuelve a iniciar tus bots.
+Se conservan tus claves, tu configuracion, las velas y los modelos entrenados.
+Antes de cambiar nada, guarda una copia del codigo anterior en la carpeta backups.
+
+
+8) COMPARTIR VELAS
+------------------
+Pestana  Backtest > Compartir velas : puedes exportar un ZIP de velas e importar
+el de otra persona para no descargarlas de nuevo. Son datos publicos de Binance:
+no llevan claves, modelos ni operaciones.

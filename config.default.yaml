@@ -1,0 +1,147 @@
+# ==========================================================
+#  Configuración del bot de trading (cripto spot, solo largos)
+# ==========================================================
+
+exchange: binance          # cualquier exchange soportado por ccxt (binance, bybit, okx, kraken...)
+api_domain: binance.com    # dominio de la API de Binance. Si tu cuenta es de Binance Bahrain (binance.bh)
+                           # y "Probar conexión" falla con binance.com, prueba con binance.bh
+symbol: BTC/USDT           # moneda por defecto; se cambia con --symbol SOL/USDT
+market: futures            # spot (sin apalancamiento) | futures (perpetuos USDT, con apalancamiento y cortos)
+timeframe: 4h              # velas de 4h: con tus datos reales, 1h no cubre las comisiones (ver README)
+history_days: 1095         # ~3 años de velas para entrenar
+
+# Modo de ejecución:
+#   dry-run  -> precios reales, órdenes simuladas (no necesita API key)
+#   testnet  -> órdenes reales en el sandbox del exchange (API key de testnet)
+#   live     -> DINERO REAL. Requiere además --live y LIVE_TRADING_CONFIRM en .env
+mode: dry-run
+
+# {tag} se reemplaza por exchange_moneda_timeframe (p. ej. binance_SOL-USDT_1h),
+# así cada moneda tiene su propio modelo, estado y log.
+paths:
+  data_dir: data
+  model_path: models/{tag}.joblib
+  state_path: state/{tag}.json
+  log_path: logs/{tag}.log
+
+# ---------- Etiquetado (triple barrera) ----------
+# Para cada vela se mira hacia adelante `horizon` velas:
+#   1 -> el precio toca primero el take-profit (take_mult * ATR)
+#   0 -> toca primero el stop-loss (stop_mult * ATR) o se acaba el tiempo
+label:
+  horizon: 24
+  take_mult: 3.0
+  stop_mult: 2.0
+
+# ---------- Volatilidad (GARCH) ----------
+volatility:
+  garch_features: true      # true = el modelo recibe el pronóstico de volatilidad GARCH(1,1) como dato.
+                            # Mejoró el Sharpe con velas de 4h; con DOGE decidiendo cada hora, no.
+  garch_stops: false        # true = stop y take = ATR ajustado por GARCH. En las pruebas EMPEORÓ: no recomendado.
+  window: 400               # velas con las que se estiman los parámetros de GARCH
+  step: 100                 # cada cuántas velas se vuelven a estimar
+
+# ---------- Modelo ----------
+model:
+  type: lightgbm            # lightgbm | random_forest | logistic
+  n_splits: 5               # particiones walk-forward
+  lightgbm:
+    n_estimators: 400
+    learning_rate: 0.03
+    num_leaves: 15
+    min_child_samples: 100
+    subsample: 0.8
+    subsample_freq: 1
+    colsample_bytree: 0.8
+    reg_lambda: 1.0
+    verbose: -1
+  random_forest:
+    n_estimators: 300
+    max_depth: 6
+    min_samples_leaf: 100
+    n_jobs: -1
+  logistic:
+    C: 0.1
+    max_iter: 2000
+
+# ---------- Estrategia ----------
+strategy:
+  # Con take 3*ATR y stop 2*ATR, el punto de equilibrio es P = 2/(3+2) = 0.40 (+ comisiones).
+  # enter_threshold debe quedar claramente por encima.
+  enter_threshold: 0.52     # probabilidad mínima para comprar
+  exit_threshold: 0.0       # 0 = sin salida anticipada: la operación termina en stop, take o tiempo,
+                            # igual que la etiqueta con la que se entrenó (con datos reales funcionó mejor)
+  max_hold_bars: 24         # cierre por tiempo (igual al horizonte de la etiqueta): 24 velas de 4h = 4 días
+  hourly_decisions: true    # true = decide CADA HORA con velas de 4h desfasadas (las últimas 4 horas cerradas).
+                            # Entrena y evalúa el filtro en esa modalidad. Solo aplica con timeframe 4h.
+  # decide_every: cada cuánto decide: cierre, 12h, 6h, 4h, 2h, 1h, 30m, 15m, 5m, 3m, 1m, 30s o 15s
+  # (debe dividir exacto a la vela). Si está, manda sobre hourly_decisions. En el panel se elige por bot.
+  atr_stop_mult: 2.0        # stop-loss = entrada - 2*ATR
+  atr_take_mult: 3.0        # take-profit = entrada + 3*ATR
+
+# ---------- Gestión de riesgo ----------
+risk:
+  risk_per_trade: 0.01      # se arriesga 1% del capital por operación (distancia al stop)
+  max_position_pct: 1.0     # margen máximo en una posición (100%: con 10 USD hace falta para llegar al mínimo de 5)
+  max_daily_loss_pct: 0.03  # si se pierde 3% en el día (UTC), no abre más ese día
+  max_drawdown_pct: 0.15    # si cae 15% desde el máximo, el bot se detiene (kill switch)
+  min_notional: 5           # monto mínimo de orden en USDT (Binance: ~5 en spot y en la mayoría de futuros)
+  # Cuenta pequeña: si la orden calculada no llega al mínimo del exchange, se sube al mínimo
+  # SOLO si la pérdida al stop no supera max_risk_if_bumped del capital. Si no, no opera.
+  min_order_bump: true
+  max_risk_if_bumped: 0.03  # con 10 USD: como máximo 0.30 USD de pérdida por operación
+
+# ---------- Futuros perpetuos (solo si market: futures) ----------
+futures:
+  leverage: 2               # apalancamiento usado (tope absoluto del programa: 8x)
+  allow_short: true         # también abre cortos (gana si el precio baja)
+  margin_mode: isolated     # aislado: una liquidación solo pierde el margen de esa posición
+  fee: 0.0005               # 0.05% por lado (Binance USDT-M, taker)
+  funding_rate_8h: 0.0001   # costo de financiamiento estimado cada 8h (para el backtest)
+  maintenance_margin: 0.005 # margen de mantenimiento aprox. para estimar la liquidación
+  liq_buffer: 2.0           # la liquidación debe estar al menos 2x más lejos que el stop
+  exchange_stops: true      # deja stop-loss y take-profit colocados EN el exchange
+
+# ---------- Costos (para backtest y dry-run) ----------
+costs:
+  fee: 0.001                # spot: 0.1% por lado (Binance sin descuento BNB). Futuros usa futures.fee
+  slippage: 0.0005
+
+# ---------- Ejecución en vivo ----------
+live:
+  poll_seconds: 30          # cada cuánto revisa precio / stop / vela nueva
+  max_signal_delay: 0.5     # no actúa sobre una vela que cerró hace más de media vela (p. ej. al arrancar)
+  max_capital_quote: 20     # TOPE de USDT que el bot puede usar, aunque tengas más saldo
+  max_consecutive_errors: 10
+  model_max_age_days: 30    # avisa si el modelo es más viejo que esto
+
+dry_run:
+  starting_quote: 20        # capital simulado en dry-run y en el backtest (igual a lo que usarás de verdad)
+
+# ---------- Escáner de monedas (python main.py scan / pestaña Escáner) ----------
+scanner:
+  top_by_volume: 40              # revisa las 40 monedas con más volumen del día
+  min_quote_volume_24h: 20000000 # al menos 20M USDT negociados en 24h
+  max_spread_pct: 0.10           # spread máximo (%) entre compra y venta
+  atr_pct_range: [0.5, 5.0]      # volatilidad útil por vela de 4h (%): menos = las comisiones se comen el movimiento;
+                                 # más = stops demasiado amplios y movimientos erráticos
+  min_history_days: 365          # al menos 1 año de historia (para poder entrenar)
+  max_abs_funding_8h: 0.0005     # futuros: funding de más de 0.05% cada 8h indica mercado sobrecalentado
+  max_full_evaluations: 15       # escaneo completo: cuántas monedas evaluar con el modelo
+
+# ---------- Modo automático (python main.py auto --symbol X/USDT) ----------
+auto:
+  min_history_days: 365          # rechaza monedas con menos de 1 año de velas
+  min_quote_volume_24h: 5000000  # rechaza monedas con menos de 5M USDT negociados en 24h
+  retrain_every_hours: 168       # reentrena solo cada semana
+  # Filtro de calidad: el modelo solo puede ABRIR posiciones si su backtest
+  # fuera de muestra cumple todo esto. Si no, el bot queda en "observación"
+  # (no compra) y lo vuelve a intentar en el siguiente reentrenamiento.
+  gate:
+    min_auc: 0.52
+    min_sharpe: 0.5
+    min_trades: 30
+    max_drawdown: -0.25
+    min_total_return: 0.0
+    recent_days: 90              # además debe ser rentable en los últimos 90 días (fuera de muestra)
+    min_recent_return: 0.0

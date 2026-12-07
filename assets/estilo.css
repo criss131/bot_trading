@@ -1,0 +1,110 @@
+/* Panel del bot de trading — "bahía de noche": azul profundo, ámbar de faro para acciones,
+   verde-agua para largos y coral para cortos. Una sola pieza llamativa: la cinta de bots del encabezado. */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root {
+  --bt-bg: #0E1B2C;
+  --bt-surface: #152842;
+  --bt-surface-2: #1A3050;
+  --bt-line: #233B5A;
+  --bt-text: #E6EDF6;
+  --bt-muted: #8DA2BC;
+  --bt-amber: #F2B64A;
+  --bt-amber-hi: #F7C970;
+  --bt-long: #34C3A0;
+  --bt-short: #EF6F7E;
+}
+
+html, body, .stApp, .stApp input, .stApp textarea, .stApp select, .stApp button,
+[data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"] {
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+code, pre, [data-testid="stCode"] * { font-family: 'IBM Plex Mono', Consolas, monospace !important; }
+
+.stApp { background: var(--bt-bg); }
+header[data-testid="stHeader"] { background: transparent; }
+.block-container { padding-top: 1.2rem; max-width: 1440px; }
+
+h1, h2, h3, h4 { letter-spacing: -0.01em; font-weight: 600; color: var(--bt-text); }
+h3 { font-size: 1.15rem; margin-top: 0.6rem; }
+[data-testid="stCaptionContainer"], .stCaption { color: var(--bt-muted); }
+[data-testid="stDataFrame"], [data-testid="stTable"] { font-variant-numeric: tabular-nums; }
+
+/* ---------- pestañas: subrayado ámbar, sin cajas ---------- */
+.stTabs [data-baseweb="tab-list"] { gap: 0.25rem; border-bottom: 1px solid var(--bt-line); }
+.stTabs [data-baseweb="tab"] {
+  height: 2.7rem; padding: 0 1.1rem; background: transparent; color: var(--bt-muted); font-weight: 500;
+  font-size: 0.98rem;
+}
+.stTabs [data-baseweb="tab"]:hover { color: var(--bt-text); }
+.stTabs [aria-selected="true"] { color: var(--bt-text); }
+.stTabs [data-baseweb="tab-highlight"] { background: var(--bt-amber); height: 2px; }
+.stTabs [data-baseweb="tab-border"] { display: none; }
+
+/* ---------- botones ---------- */
+.stApp button[kind="primary"], [data-testid="stBaseButton-primary"],
+[data-testid="stBaseButton-primaryFormSubmit"] {
+  background: var(--bt-amber); color: #14202F; border: 1px solid var(--bt-amber); font-weight: 600;
+}
+.stApp button[kind="primary"]:hover, [data-testid="stBaseButton-primary"]:hover,
+[data-testid="stBaseButton-primaryFormSubmit"]:hover {
+  background: var(--bt-amber-hi); border-color: var(--bt-amber-hi); color: #14202F;
+}
+[data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-secondaryFormSubmit"],
+[data-testid="stPopover"] button, [data-testid="stDownloadButton"] button {
+  background: transparent; color: var(--bt-text); border: 1px solid var(--bt-line);
+}
+[data-testid="stBaseButton-secondary"]:hover, [data-testid="stBaseButton-secondaryFormSubmit"]:hover,
+[data-testid="stPopover"] button:hover, [data-testid="stDownloadButton"] button:hover {
+  border-color: var(--bt-amber); color: var(--bt-amber);
+}
+.stApp button:focus-visible { outline: 2px solid var(--bt-amber); outline-offset: 2px; }
+.stApp button:disabled { opacity: 0.45; }
+
+/* ---------- contenedores ---------- */
+[data-testid="stExpander"] details {
+  border: 1px solid var(--bt-line); border-radius: 10px; background: var(--bt-surface);
+}
+[data-testid="stExpander"] summary:hover { color: var(--bt-amber); }
+[data-testid="stForm"] { border: 1px solid var(--bt-line); border-radius: 12px; background: var(--bt-surface); }
+[data-testid="stDataFrame"] { border: 1px solid var(--bt-line); border-radius: 10px; overflow: hidden; }
+[data-testid="stAlert"] { border-radius: 10px; }
+hr { border-color: var(--bt-line) !important; }
+
+/* ---------- encabezado ---------- */
+.bt-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.5rem;
+  flex-wrap: wrap; padding: 0.4rem 0 1rem; border-bottom: 1px solid var(--bt-line); margin-bottom: 0.9rem; }
+.bt-brand { display: flex; align-items: center; gap: 0.8rem; }
+.bt-brand svg { flex: none; }
+.bt-head p.bt-title { font-size: 1.75rem !important; font-weight: 600; line-height: 1.15; color: var(--bt-text);
+  margin: 0 !important; letter-spacing: -0.015em; }
+.bt-head .bt-sub { color: var(--bt-muted); font-size: 0.92rem; margin-top: 0.25rem; }
+.bt-status { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.bt-chip { border: 1px solid var(--bt-line); border-radius: 999px; padding: 0.22rem 0.7rem; font-size: 0.82rem;
+  color: var(--bt-muted); background: var(--bt-surface); }
+.bt-chip b { color: var(--bt-text); font-weight: 600; }
+.bt-chip.ok b { color: var(--bt-long); }
+.bt-chip.warn b { color: var(--bt-amber); }
+
+/* ---------- cinta de bots en marcha (la pieza llamativa) ---------- */
+.bt-cinta { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0.7rem;
+  margin: 0 0 1.1rem; }
+.bt-bot { background: var(--bt-surface); border: 1px solid var(--bt-line); border-radius: 12px; padding: 0.75rem 0.9rem; }
+.bt-bot.signal { border-color: var(--bt-amber); }
+.bt-bot-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.bt-coin { font-weight: 600; font-size: 1.02rem; color: var(--bt-text); }
+.bt-mode { font-size: 0.78rem; color: var(--bt-muted); }
+.bt-meter { margin-top: 0.55rem; display: grid; grid-template-columns: 3.4rem 1fr 3rem; align-items: center;
+  gap: 0.5rem; font-size: 0.8rem; color: var(--bt-muted); font-variant-numeric: tabular-nums; }
+.bt-bar { position: relative; height: 6px; border-radius: 3px; background: var(--bt-surface-2); }
+.bt-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+.bt-bar.long i { background: var(--bt-long); }
+.bt-bar.short i { background: var(--bt-short); }
+.bt-bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--bt-amber); }
+.bt-val { text-align: right; color: var(--bt-text); }
+.bt-note { margin-top: 0.45rem; font-size: 0.78rem; color: var(--bt-muted); }
+.bt-note.on { color: var(--bt-amber); }
+.bt-empty { color: var(--bt-muted); font-size: 0.9rem; margin: 0 0 1rem; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (max-width: 640px) { .bt-head p.bt-title { font-size: 1.35rem !important; } .bt-head { align-items: flex-start; } }

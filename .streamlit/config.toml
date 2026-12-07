@@ -1,0 +1,21 @@
+[server]
+headless = true
+port = 8501
+address = "localhost"
+runOnSave = false
+maxUploadSize = 1000   # MB: para importar ZIPs de velas grandes
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "dark"
+primaryColor = "#F2B64A"
+backgroundColor = "#0E1B2C"
+secondaryBackgroundColor = "#152842"
+textColor = "#E6EDF6"
+borderColor = "#233B5A"
+baseRadius = "8px"
