@@ -83,6 +83,12 @@ Necesitas una cuenta de Binance verificada y con 2FA (Google Authenticator).
 
 7) ACTUALIZAR A UNA VERSION NUEVA (sin perder nada)
 ---------------------------------------------------
+Desde el panel (lo mas facil): cuando salga arriba el aviso "Actualizacion ... disponible",
+deten tus bots, ve a la pestana Conexion > Actualizaciones y pulsa "Actualizar ahora".
+Luego cierra el panel y abrelo de nuevo. Si te pide una "clave de actualizacion", pidesela
+a quien te paso el bot y pegala en esa misma seccion.
+
+Con un ZIP:
 1. Deten tus bots (pestana Bots > Detener) y cierra el panel.
 2. Arrastra el ZIP nuevo (BotTrading_x.y.z.zip) encima de
    "3 Actualizar - arrastra aqui el ZIP nuevo"

@@ -1,4 +1,5 @@
 import copy
+import os
 import sys
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+os.environ["BOT_SIN_ACTUALIZACIONES"] = "1"   # las pruebas no consultan GitHub
 
 from bot.config import load_config  # noqa: E402
 

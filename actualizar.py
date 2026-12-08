@@ -2,6 +2,7 @@
 
 Uso:  actualizar.bat            (busca el BotTrading*.zip más reciente en esta carpeta o en Descargas)
       actualizar.bat ruta\\al\\BotTrading.zip   (o arrastra el ZIP encima de actualizar.bat)
+      python actualizar.py --github   (descarga la última versión del repositorio de GitHub; lo usa el panel)
 
 Nunca se tocan: claves (.env), tu configuración (config.yaml), velas (data), modelos entrenados (models),
 estado de los bots (state), logs, archivo, backups ni el entorno de Python (.venv).
@@ -115,17 +116,158 @@ def version(text: str | None) -> str:
     return (text or "").strip().splitlines()[0] if text else "?"
 
 
+def local_version() -> str:
+    p = ROOT / "VERSION"
+    return version(p.read_text(encoding="utf-8")) if p.exists() else "?"
+
+
+def vtuple(v: str) -> tuple:
+    out = []
+    for part in v.strip().lstrip("vV").split("."):
+        digits = "".join(c for c in part if c.isdigit())
+        out.append(int(digits) if digits else 0)
+    return tuple(out)
+
+
+# ---------------------------------------------------------------- actualizar desde GitHub
+DEFAULT_REPO, DEFAULT_BRANCH = "criss131/bot_trading", "main"
+API = "https://api.github.com"
+
+
+class UpdateError(Exception):
+    """Algo impidió consultar o descargar la actualización (mensaje listo para mostrar)."""
+
+
+def repo_cfg() -> tuple[str, str]:
+    """Repositorio y rama de donde salen las actualizaciones (sección updates de config.yaml)."""
+    for name in ("config.yaml", "config.default.yaml"):
+        p = ROOT / name
+        if not p.exists():
+            continue
+        try:
+            import yaml
+            u = (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("updates") or {}
+            if u.get("repo"):
+                return str(u["repo"]).strip(), str(u.get("branch") or DEFAULT_BRANCH).strip()
+        except Exception:  # noqa: BLE001
+            continue
+    return DEFAULT_REPO, DEFAULT_BRANCH
+
+
+def _token() -> str | None:
+    """Clave de solo lectura para repositorios privados (UPDATE_TOKEN en .env). Nunca se muestra."""
+    try:
+        from dotenv import dotenv_values
+        return (dotenv_values(ROOT / ".env").get("UPDATE_TOKEN") or "").strip() or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _get(path: str, accept: str = "application/vnd.github+json", timeout: float = 15):
+    import requests
+    tok = _token()
+    h = {"Accept": accept, "User-Agent": "BotTrading-actualizador", "X-GitHub-Api-Version": "2022-11-28"}
+    if tok:
+        h["Authorization"] = f"Bearer {tok}"
+    try:
+        r = requests.get(f"{API}{path}", headers=h, timeout=timeout)
+    except requests.RequestException as e:
+        raise UpdateError(f"No hay conexión con GitHub ({type(e).__name__}). Revisa el internet.") from e
+    if r.status_code == 404:
+        repo = repo_cfg()[0]
+        raise UpdateError(f"No encuentro el repositorio {repo}. " + (
+            "Si es privado, pon la clave de actualización en el panel (pestaña Conexión)." if not tok else
+            "La clave de actualización no tiene acceso a ese repositorio."))
+    if r.status_code == 401:
+        raise UpdateError("La clave de actualización no es válida o se venció: crea otra y guárdala en el panel.")
+    if r.status_code == 403:
+        raise UpdateError("GitHub limitó las consultas por un rato. Prueba de nuevo en una hora.")
+    if r.status_code >= 400:
+        raise UpdateError(f"GitHub respondió {r.status_code}.")
+    return r
+
+
+def check_github(timeout: float = 15) -> dict:
+    """¿Hay una versión nueva en GitHub? No descarga ni cambia nada."""
+    repo, branch = repo_cfg()
+    remote = version(_get(f"/repos/{repo}/contents/VERSION?ref={branch}", "application/vnd.github.raw",
+                          timeout).text)
+    info = {"repo": repo, "branch": branch, "local": local_version(), "remote": remote,
+            "git": (ROOT / ".git").exists(), "message": "", "date": ""}
+    try:
+        c = _get(f"/repos/{repo}/commits/{branch}", timeout=timeout).json()["commit"]
+        info["message"], info["date"] = c["message"].strip(), c["committer"]["date"]
+    except (UpdateError, KeyError, ValueError):
+        pass
+    info["newer"] = vtuple(remote) > vtuple(info["local"])
+    return info
+
+
+def download_github() -> Path:
+    repo, branch = repo_cfg()
+    info = check_github()
+    r = _get(f"/repos/{repo}/zipball/{branch}", timeout=120)
+    dest = ROOT / "updates" / f"BotTrading_github_{info['remote']}.zip"
+    dest.parent.mkdir(exist_ok=True)
+    dest.write_bytes(r.content)
+    return dest
+
+
+def update_github() -> int:
+    print("\n  ===== Actualizar el bot desde GitHub =====\n")
+    busy = running_bots()
+    if busy:
+        print("  Hay bots corriendo: " + ", ".join(busy) + ". Detenlos desde el panel y vuelve a intentarlo. "
+              "No se cambió nada.")
+        return 1
+    if (ROOT / ".git").exists():  # carpeta de desarrollo: se actualiza con git, sin pisar cambios locales
+        print("  Esta carpeta es un repositorio git: actualizo con 'git pull'.")
+        r = subprocess.run(["git", "pull", "--ff-only"], cwd=str(ROOT), capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        print("  " + (r.stdout + r.stderr).strip().replace("\n", "\n  "))
+        if r.returncode:
+            print("  [!] git pull no pudo actualizar (¿cambios sin subir?). No se cambió nada.")
+            return 1
+        _after_update()
+        return 0
+    try:
+        zp = download_github()
+    except UpdateError as e:
+        print(f"  {e}")
+        return 1
+    print(f"  Descargado: {zp.relative_to(ROOT)}")
+    return apply_zip(zp)
+
+
+def _after_update() -> None:
+    for line in merge_config():
+        print("  " + line)
+    req = ROOT / "requirements.txt"
+    py = ROOT / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    if req.exists() and py.exists():
+        print("  Revisando dependencias (puede tardar un poco)...")
+        r = subprocess.run([str(py), "-m", "pip", "install", "-r", str(req), "--quiet"], cwd=str(ROOT))
+        if r.returncode:
+            print("  [!] No se pudieron instalar las dependencias: ejecuta instalar.bat.")
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) > 1 and argv[1] == "--github":
+        return update_github()
     print("\n  ===== Actualizar el bot =====\n")
     zp = find_zip(argv[1] if len(argv) > 1 else None)
     if zp is None:
         print("  No encontré el ZIP de la actualización. Ponlo en esta carpeta (o en Descargas) con un nombre que\n"
               "  empiece por BotTrading, o arrástralo encima de actualizar.bat.")
         return 1
+    return apply_zip(zp)
+
+
+def apply_zip(zp: Path) -> int:
     busy = running_bots()
     if busy:
         print("  Hay bots corriendo: " + ", ".join(busy) + "\n  Detenlos desde el panel (pestaña Bots) y vuelve a "
-              "ejecutar actualizar.bat. No se cambió nada.")
+              "intentarlo. No se cambió nada.")
         return 1
     with zipfile.ZipFile(zp) as z:
         files = members(z)
@@ -147,15 +289,7 @@ def main(argv: list[str]) -> int:
             dest.write_bytes(z.read(info))
             n += 1
     print(f"  Código actualizado: {n} archivos ({skipped} del ZIP se ignoraron por ser datos del usuario).")
-    for line in merge_config():
-        print("  " + line)
-    req = ROOT / "requirements.txt"
-    py = ROOT / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
-    if req.exists() and py.exists():
-        print("  Revisando dependencias (puede tardar un poco)...")
-        r = subprocess.run([str(py), "-m", "pip", "install", "-r", str(req), "--quiet"], cwd=str(ROOT))
-        if r.returncode:
-            print("  [!] No se pudieron instalar las dependencias: ejecuta instalar.bat.")
+    _after_update()
     print("\n  Listo. Se conservaron tus claves, tu configuración, las velas y los modelos entrenados.\n"
           "  Abre el panel de nuevo y vuelve a iniciar tus bots.")
     return 0

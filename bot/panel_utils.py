@@ -234,6 +234,48 @@ def set_live_confirm(on: bool) -> None:
     os.environ.pop("LIVE_TRADING_CONFIRM", None)
 
 
+# ---------------------------------------------------------------- actualizaciones desde GitHub
+def _updater():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("actualizar", Path(__file__).resolve().parents[1] / "actualizar.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def check_update(timeout: float = 15) -> dict:
+    """{'local','remote','newer','message','date','repo','git'} o {'error': texto}."""
+    up = _updater()
+    if os.environ.get("BOT_SIN_ACTUALIZACIONES"):  # pruebas / sin internet
+        return {"error": "Búsqueda de actualizaciones desactivada.", "local": up.local_version()}
+    try:
+        return up.check_github(timeout=timeout)
+    except up.UpdateError as e:
+        return {"error": str(e), "local": up.local_version()}
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"No se pudo revisar ({type(e).__name__}).", "local": up.local_version()}
+
+
+def local_version() -> str:
+    return _updater().local_version()
+
+
+def has_update_token() -> bool:
+    return bool((dotenv_values(ROOT / ".env").get("UPDATE_TOKEN") or "").strip()) if (ROOT / ".env").exists() else False
+
+
+def save_update_token(token: str) -> None:
+    from dotenv import set_key
+    set_key(_env_file(), "UPDATE_TOKEN", token.strip(), quote_mode="never")
+
+
+def run_update_cmd(timeout: int = 900) -> tuple[int, str]:
+    """Descarga e instala la última versión (python actualizar.py --github). Los bots deben estar detenidos."""
+    res = subprocess.run([sys.executable, "actualizar.py", "--github"], cwd=str(ROOT), capture_output=True,
+                         text=True, timeout=timeout, encoding="utf-8", errors="replace", env=_utf8_env())
+    return res.returncode, (res.stdout + res.stderr).strip()
+
+
 # ---------------------------------------------------------------- procesos
 def _utf8_env(**extra) -> dict:
     """Entorno para los procesos hijos: Python en modo UTF-8 (evita errores de cp1252 en Windows).

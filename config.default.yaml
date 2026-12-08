@@ -145,3 +145,8 @@ auto:
     min_total_return: 0.0
     recent_days: 90              # además debe ser rentable en los últimos 90 días (fuera de muestra)
     min_recent_return: 0.0
+
+# De dónde busca actualizaciones el panel (pestaña Conexión → Actualizaciones)
+updates:
+  repo: criss131/bot_trading   # usuario/repositorio de GitHub
+  branch: main

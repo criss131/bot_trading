@@ -352,6 +352,12 @@ LOGO = ('<svg width="42" height="42" viewBox="0 0 34 34" aria-hidden="true">'
         '</svg>')
 
 
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def cached_update_check() -> dict:
+    """Revisa GitHub como mucho cada 6 horas (y en 4 s como máximo, para no frenar el panel)."""
+    return pu.check_update(timeout=4)
+
+
 def header():
     import html
     env = pu.env_status()
@@ -361,6 +367,9 @@ def header():
     chips = [("ok" if keys else "warn", "Binance", "conectado" if keys else "sin claves"),
              ("ok" if env["live_confirm"] else "", "Dinero real", "habilitado" if env["live_confirm"] else "apagado"),
              ("", "Versión", ver)]
+    upd = cached_update_check()
+    if upd.get("newer"):
+        chips.append(("warn", "Actualización", f"{upd['remote']} disponible"))
     chip_html = "".join(f'<span class="bt-chip {c}">{html.escape(a)} <b>{html.escape(b)}</b></span>' for c, a, b in chips)
     st.markdown(f'<div class="bt-head"><div class="bt-brand">{LOGO}<div><p class="bt-title">Bot de trading</p>'
                 f'<div class="bt-sub">Aprende de las velas, se prueba solo y opera únicamente si pasa el filtro.</div>'
@@ -1045,3 +1054,53 @@ with tab_conn:
         if st.button("Borrar esas claves", key="del_keys"):
             pu.delete_keys({v: k for k, v in pu.KEY_KINDS.items()}[del_label])
             st.success("Borradas de este PC. Para anularlas del todo, bórralas también en Binance → Gestión de API.")
+
+    # ----------------------------------------------------------------------- actualizaciones
+    st.divider()
+    st.subheader("Actualizaciones")
+    st.caption("Descarga la última versión del bot desde GitHub. Conserva tus claves, tu configuración, las velas, "
+               "los modelos entrenados y el historial de los bots; antes guarda una copia del código en backups.")
+    if st.button("Buscar actualización", icon=":material/sync:", key="upd_check"):
+        cached_update_check.clear()
+        st.session_state["upd_info"] = pu.check_update()
+    info = st.session_state.get("upd_info")
+    if info:
+        if info.get("error"):
+            st.warning(info["error"])
+        elif info["newer"]:
+            fecha = f" ({pd.Timestamp(info['date']).tz_convert('America/Bogota'):%d/%m/%Y})" if info.get("date") else ""
+            st.success(f"Hay una versión nueva: **{info['remote']}**{fecha} · tienes la {info['local']}.")
+            if info.get("message"):
+                st.markdown("**Qué trae**")
+                st.text(info["message"])
+            busy = pu.running_tags()
+            if busy:
+                st.info("Detén primero los bots (pestaña Bots): " + ", ".join(busy))
+            if st.button("Actualizar ahora", type="primary", icon=":material/download:", key="upd_go",
+                         disabled=bool(busy)):
+                with st.spinner("Descargando e instalando... (1-3 minutos)"):
+                    code, out = pu.run_update_cmd()
+                st.code(out[-6000:], language=None)
+                if code == 0:
+                    cached_update_check.clear()
+                    st.session_state.pop("upd_info", None)
+                    st.success("Actualizado. Cierra esta ventana del panel y vuelve a abrir «2 Abrir el bot» para "
+                               "usar la versión nueva; luego inicia tus bots otra vez.")
+                else:
+                    st.error("No se actualizó: arriba está el motivo. Tu instalación quedó como estaba.")
+        else:
+            st.info(f"Ya tienes la última versión ({info['local']}).")
+    with st.expander("Clave de actualización (solo si el repositorio es privado)", icon=":material/key:"):
+        st.caption("Si el repositorio de GitHub es privado, quien te pasó el bot te da una clave de solo lectura "
+                   "(empieza por github_pat_). Se guarda solo en este PC y no se vuelve a mostrar.")
+        st.markdown("Estado: " + ("**guardada**" if pu.has_update_token() else "sin clave"))
+        with st.form("upd_token_form", clear_on_submit=True):
+            tok = st.text_input("Clave de actualización", type="password", placeholder="github_pat_...")
+            if st.form_submit_button("Guardar clave", icon=":material/save:"):
+                t = tok.strip()
+                if not t or any(c.isspace() for c in t):
+                    st.error("Pega la clave completa, sin espacios.")
+                else:
+                    pu.save_update_token(t)
+                    cached_update_check.clear()
+                    st.success("Clave guardada. Pulsa «Buscar actualización».")

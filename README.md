@@ -249,6 +249,17 @@ es un bot distinto que se entrena y pasa el filtro de calidad por separado.
   claves, configuración (solo le agrega las opciones nuevas), velas y modelos; antes guarda una copia del código
   anterior en `backups/`. Sube el número en `VERSION` cada vez que armes un paquete nuevo.
 
+### Actualizaciones desde GitHub (botón en el panel)
+
+- **Publicar** (quien mantiene el bot): doble clic en `publicar_actualizacion.bat`. Pide la versión nueva (propone
+  la siguiente) y una línea de qué cambia, revisa que no vaya nada personal y hace commit + push al repositorio.
+- **Recibir**: el panel revisa el repositorio cada 6 horas y avisa en la cabecera («Actualización … disponible»).
+  En **Conexión → Actualizaciones** se ve qué trae y se instala con «Actualizar ahora» (con los bots detenidos).
+  Conserva lo mismo que el ZIP. En una carpeta con `.git` usa `git pull --ff-only`.
+- El repositorio sale de `updates.repo` en `config.yaml` (por defecto `criss131/bot_trading`). Si es **privado**,
+  cada instalación necesita una clave de solo lectura (fine-grained token con *Contents: Read-only* sobre ese
+  repositorio) guardada en Conexión → «Clave de actualización» (va a `.env` como `UPDATE_TOKEN`).
+
 ## Comandos sueltos
 
 ```powershell

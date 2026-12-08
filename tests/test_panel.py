@@ -299,3 +299,29 @@ def test_escaneo_en_segundo_plano(sandbox):
             break
         time.sleep(0.1)
     assert not pu.scan_running("futures")
+
+
+def test_actualizaciones_en_el_panel(sandbox, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    info = {"local": "1.1.3", "remote": "1.2.0", "newer": True, "message": "v1.2.0: alertas", "repo": "a/b",
+            "date": "2026-12-07T10:00:00Z", "git": False}
+    monkeypatch.setattr(pu, "check_update", lambda timeout=15: info)
+    monkeypatch.setattr(pu, "run_update_cmd", lambda timeout=900: (0, "Listo"))
+    import streamlit
+    streamlit.cache_data.clear()                                          # la cabecera cachea la consulta
+    at = AppTest.from_file(str(PANEL), default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert "1.2.0 disponible" in str([m.value for m in at.markdown])     # aviso en la cabecera
+    next(b for b in at.button if "Buscar actualización" in b.label).click()
+    at.run()
+    assert any("1.2.0" in x.value for x in at.success)
+    next(b for b in at.button if "Actualizar ahora" in b.label).click()
+    at.run()
+    assert not at.exception, at.exception
+    assert any("Actualizado" in x.value for x in at.success)
+    tok = next(t for t in at.text_input if t.label == "Clave de actualización")
+    tok.set_value("github_pat_abc")
+    next(b for b in at.button if "Guardar clave" in b.label).click()
+    at.run()
+    assert "UPDATE_TOKEN=github_pat_abc" in (sandbox / ".env").read_text(encoding="utf-8")
+    assert pu.has_update_token() and "github_pat_abc" not in str([m.value for m in at.markdown])
